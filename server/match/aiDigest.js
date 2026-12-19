@@ -126,7 +126,6 @@ export function aiDigest(m, ps, kind, pub, own, pack = null) {
         if (loc.area !== 'board' && p.kind === 'chess' && ps.deployCount >= ps.deployCap) continue;
         if (p.kind === 'token' && ![...ps.board.values()].some(o => o.uid === p.ownerUid)) continue;
         for (const dir of ['RIGHT', 'UP', 'DOWN', 'LEFT']) {
-          if (occ && p.kind === 'chess' && !ps._roomForOutOfRange(loc.piece, `${row},${col}`, dir)) continue;
           add({ t: 'g.move', uid: p.uid, to: { area: 'board', row, col }, dir }, `place ${p.uid} (${named(p.id).nameZh}) at ${row},${col} ${dir}`);
         }
       }

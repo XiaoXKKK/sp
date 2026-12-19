@@ -135,10 +135,8 @@ export class PlayerPlacement {
    * A range or exclusion miss keeps that toast even when the tile class is also wrong. [ASSUMED] A tile the summon
    * cannot stand on, with the range still satisfied, uses the tile toast below; the wording is this project's, not an
    * official string. The swap itself stays allowed (the same path as an own summon left out of range).
-   * A passive lift (`allowTemp`) with no stack
-   * joins the expandable temp queue, including past the five visible slots (PRTS 卫戍协议/帮助 §手牌区); it does not
-   * wait until the next round. The player's own in-place re-orientation still refuses with `HAND_FULL` when a lifted
-   * summon would need a free null slot (`_roomForOutOfRange`). A summon stack that does sit in temp when its prep
+   * A forced return after a move, swap or in-place turn can overflow into the hidden queue, even with a full
+   * hand (Regulation playtest, 2026-12-19). A summon stack that is still queued when its prep
    * deadline arrives is still removed and comes back at the next round start (startRound → grantTokensFor,
    * "干员所属召唤物会于下一回合返还"). Returns the number taken off the board; a toast names them.
    */
@@ -173,26 +171,6 @@ export class PlayerPlacement {
     if (goneTile.length) this.m.toast(this, 'warn', msg('{names}不能部署在该地块，整备区已满，下回合返还', { names: goneTile.map(dn) }));
     return back.length + gone.length + backOut.length + goneOut.length + backAdjacent.length + goneAdjacent.length
       + backTile.length + goneTile.length;
-  }
-
-  /**
-   * Whether every range-bound summon of `owner` that the range from (ownerKey, dir) leaves out can go back onto its
-   * stack or into a free hand / temp slot (_reorient refuses otherwise: the player's own re-orientation never costs a
-   * summon, like withdrawing one into a full hand gives HAND_FULL).
-   * Tile class is not re-checked here: an in-place turn does not move the summon, and a summon already on a tile it
-   * cannot stand on was lifted by _liftOutOfRange on the recompute that left it there.
-   */
-  _roomForOutOfRange(owner, ownerKey, dir) {
-    const at = { key: ownerKey, piece: owner, dir };
-    const stacks = [...this.hand, ...this.temp].filter((p) => p && p.kind === 'token' && p.ownerUid === owner.uid);
-    const needSlot = new Set();
-    for (const [k, p] of this.board) {
-      if (p.kind !== 'token' || p.ownerUid !== owner.uid || stacks.some((s) => s.id === p.id)) continue;
-      const range = this.summonRange(p, at);
-      const out = this.summonExcluded(p, at);
-      if ((range && !range.has(k)) || (out && out.has(k))) needSlot.add(p.id);
-    }
-    return needSlot.size <= this.hand.filter((p) => p == null).length;
   }
 
   _moveChessToBoard(loc, r, c, dir = 'RIGHT') {
@@ -240,17 +218,9 @@ export class PlayerPlacement {
     return OK;
   }
 
-  /**
-   * In-place re-orientation (g.move onto the piece's own tile with a new direction). An owner's range-bound summons the
-   * new range leaves out go back onto their stack (recompute → _liftOutOfRange); HAND_FULL (nothing changes) when one
-   * of them would have nowhere to go.
-   */
+  // Turning changes the owner's range. Let recompute return displaced summons just as it does after a move.
   _reorient(piece, dir) {
     if (pieceDir(piece) === dir) return OK;
-    if (piece.kind === 'chess') {
-      const loc = this.find(piece.uid);
-      if (loc && loc.area === 'board' && !this._roomForOutOfRange(piece, loc.key, dir)) return fail(ERR.HAND_FULL);
-    }
     piece.dir = dir;
     this.recompute();
     return OK;

@@ -926,15 +926,14 @@ Any `choice:` handler whose EffectRef reuses its own key must guard like this (o
   rules, no 调度中心 gate, bonds through the player's view; 「自选干员放入后模拟中的补给池随机范围也将被相应扩大」, 0.2.0), and
   信标 never sends one to a teammate [ASSUMED]. `battleInput` carries `diy` (the pick); `m.private.diy` / `diyBanned`; `prepFieldMeta` and
   `m.result` lineups carry the pick (`diy`) so other players' cards compose the operator.
-* **Hand**: 10 slots filled right→left, plus an expandable temp queue for passive overflow (merge results, grants, returned equipment); only its first 5 slots are displayed, with later pieces queued in arrival order;
-  a full hand refuses every buy and reward pick — also one whose copy would complete a merge at once (PRTS
+* **Hand**: Regulation uses ten regular slots for operators and summons, plus five equipment slots at the start of
+  `temp`. Passive gains, including summons displaced by a turn, can overflow into the hidden tail of `temp`.
+  A full hand refuses every buy and reward pick — also one whose copy would complete a merge at once (PRTS
   卫戍协议/帮助 §手牌区 "例如招募/购入等通常情况下会增加手牌的操作"; GitHub #82) — and withdrawals unless the withdrawn
   summoner's own summon stack frees a slot (a deployed summon withdrawn with no stack of its own left to join is a new
   card: `HAND_FULL`, never temp). A free hand slot pulls the temp pieces in at once ("常规手牌区出现空位时自动移入"):
-  `PlayerState._fillHandFromTemp` at every recompute, the temp row right → left (the order it fills, [ASSUMED]) into the
-  hand's free slots right → left — after a sale, a deployment, a merge that consumed hand copies, an item equipped /
-  destroyed / used, a summon stack removed with its owner; so temp holds pieces only while the hand is full
-  (`invariants.js`). When the queue exceeds five pieces, recompute compacts the visible window and refills it from the hidden tail without changing per-piece deadlines (§32.14.21). Private views include the entire queue; own and scouted fields render only five temp pieces. Temp blocks Ready. A temp piece is resolved (chess sold back to the pool, items destroyed, a summon stack
+  `PlayerState._fillHandFromTemp` checks the hidden queue in arrival order on each recompute and fills each
+  piece's own row independently. The private view exposes `stashCount`. Regulation permits Ready with overflow. A temp piece is resolved (chess sold back to the pool, items destroyed, a summon stack
   removed — it comes back at the next round start, see Summons) at the deadline of the first prep in which its player could act on it (`PlayerState.tempDue` vs
   `prepsEnded`, recorded by `_putTemp`, user playtest #3): arrived during a prep before Ready → that prep's end; after
   Ready, during onPrepEnd, or outside PREP (COMBAT, 联防, SETTLE, ROUND_START, 机变) → the end of the NEXT prep, so it
@@ -993,9 +992,8 @@ Any `choice:` handler whose EffectRef reuses its own key must guard like this (o
   `PlayerState._liftOutOfRange` after the move). A summon left on a tile it cannot stand on is returned the same way
   (GitHub #984: 幻影 `position: MELEE` swapped onto the ranged tile its owner left). `_legal` is `canPlace` plus the range
   rules, so a ranged-only tile, water and a blocked tile are covered. The swap stays allowed; the client does not predict
-  the return. An in-place re-orientation does not re-check tile class (`_roomForOutOfRange`): facing does not move the
-  summon. A stack that overflowed into temp and was removed at a prep deadline comes back at the
-  next round start (§手牌区 "干员所属召唤物会于下一回合返还": `PlayerState.startRound` tops every board owner's summons up
+  the return. In-place turns use the same final placement check. A stack that overflowed into temp and was removed
+  at a prep deadline comes back at the next round start (§手牌区 "干员所属召唤物会于下一回合返还": `PlayerState.startRound` tops every board owner's summons up
   to the deploy limit, `grantTokensFor`). A summon whose text reads "只能部署在召唤者攻击范围内" (tokens.json `ownerRange`:
   the tacticians' 援军, 伺夜 狼群 / 缪尔赛思 流形 — choosing the tactical point; player report #9 after 0.1.0) only goes on
   a tile of its owner's attack range: the owner's loadout grid (`attackRangeGrid`) rotated by its facing around its tile
@@ -1004,11 +1002,9 @@ Any `choice:` handler whose EffectRef reuses its own key must guard like this (o
   talent), while 凯尔希·思衡托's 战术锚点 (`ownerRangeOutside` / `rangedTilesOnly`) goes only on a 高台 outside that range
   (`summonExcluded`, board.js class `high`). When the owner is re-oriented in
   place (or promoted) a summon its new range leaves out goes back onto its stack with a toast (`_liftOutOfRange` in
-  `recompute`) — one still inside stays [ASSUMED]. A re-orientation that would leave such a summon with no stack and no
-  free hand / temp slot is refused (HAND_FULL, like withdrawing a summon into a full hand); in the other cases (a
-  promotion, an owner moved while hand and temp are full) the summon leaves the board and its stack waits in the
-  expandable temp queue (`_returnToken`), so no illegal placement (out of range, or a tile the summon cannot stand on)
-  reaches the battle. The client lights and accepts
+  `recompute`). A summon still in range stays. With no matching stack or free slot, a displaced summon joins
+  the hidden queue even on an in-place turn (Regulation playtest, 2026-12-19). A direct withdrawal still needs
+  space or a matching stack. The client lights and accepts
   the same tiles (`ui/gameLogic.js summonRange`), the bot plans inside them. Battle side: SIM.md §1.1 token pieces.
 * **Bonds**: bondsMeta.js (BOARD distinct, BOARD_AND_DECK, 绝技 elites, 调和 +1 — the state and the views mark it
   `harmony: 1`, DESIGN §21.26 —, 独行 downward, 助力 upper tiers, 变形同构体 grants). Σ activated layers for the hidden

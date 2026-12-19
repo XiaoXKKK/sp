@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDeployMap, canPlace, legalTiles, tileKey, positionClass, basePositionClass } from '../../server/match/board.js';
+import { aiDigest } from '../../server/match/aiDigest.js';
 import { ERR } from '../../shared/constants.js';
 import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier } from './harness.js';
 
@@ -165,7 +166,7 @@ test('battle input: board units in deploy order with items; tokens carry ownerUi
   m.dispose();
 });
 
-test('withdrawing a deployed summon into a full hand: HAND_FULL like any other card (no overflow into temp)', () => {
+function fullHandWithWolf() {
   const { m, ps } = prepMatch('act3autochess_m03');
   // 伺夜 → one 狼群 (deployLimit 1): once deployed no stack is left in the hand to join
   const owner = give(m, ps, 'chess_char_3_14_a');
@@ -177,6 +178,11 @@ test('withdrawing a deployed summon into a full hand: HAND_FULL like any other c
   const fillers = chessOfTier(1).filter((x) => m.pool.has(x));
   for (let i = 0; ps.hand.includes(null); i++) give(m, ps, fillers[i]);
   assert.ok(ps.hand.every(Boolean) && ps.tempEmpty);
+  return { m, ps, owner, wolf };
+}
+
+test('withdrawing a deployed summon into a full hand: HAND_FULL like any other card (no overflow into temp)', () => {
+  const { m, ps, wolf } = fullHandWithWolf();
   assert.equal(m.handle('p_0', { t: 'g.move', uid: wolf.uid, to: { area: 'hand', idx: 0 } }).error, ERR.HAND_FULL, 'a new card for a full hand');
   assert.equal(ps.board.get('9,6'), wolf, 'the 狼群 stays on the board');
   assert.ok(ps.tempEmpty, 'no overflow');
@@ -187,4 +193,43 @@ test('withdrawing a deployed summon into a full hand: HAND_FULL like any other c
   assert.equal(ps.hand[3], wolf);
   checkInvariants(m);
   m.dispose();
+});
+
+test('turning with a full hand keeps legal summons and queues displaced ones behind earlier grants', (t) => {
+  const { m, ps, owner, wolf } = fullHandWithWolf();
+  t.after(() => m.dispose());
+  const to = { area: 'board', row: 10, col: 5 };
+  const turn = { t: 'g.move', uid: owner.uid, to, dir: 'LEFT' };
+  const earlier = ps.acquireChess(ps.hand[0].id, { source: 'command' });
+  assert.deepEqual(ps.tempPieces(), [earlier]);
+  assert.deepEqual(m.handle('p_0', { ...turn, dir: 'DOWN' }), { ok: true });
+  assert.equal(ps.board.get('9,6'), wolf);
+  const { actions } = aiDigest(m, ps, 'prep', m.publicView(), ps.privateView());
+  assert.deepEqual(m.handle('p_0', turn), { ok: true });
+  assert.ok(actions.some(({ intent }) => intent.t === turn.t && intent.uid === owner.uid &&
+    intent.to.row === to.row && intent.to.col === to.col && intent.dir === turn.dir));
+  assert.equal(owner.dir, 'LEFT');
+  assert.ok(!ps.board.has('9,6'));
+  assert.deepEqual(ps.tempPieces(), [earlier, wolf]);
+  assert.equal(ps.privateView().stashCount, 2);
+  assert.ok(ps.privateView().canReady);
+  for (const [idx, expected] of [earlier, wolf].entries()) {
+    assert.deepEqual(m.handle('p_0', { t: 'g.sell', uid: ps.hand[idx].uid }), { ok: true });
+    assert.equal(ps.hand[idx], expected);
+  }
+  assert.ok(ps.tempEmpty);
+  checkInvariants(m);
+});
+
+test('a summon still queued at the prep deadline returns once next round', (t) => {
+  const { m, ps, owner, wolf } = fullHandWithWolf();
+  t.after(() => m.dispose());
+  const to = { area: 'board', row: 10, col: 5 };
+  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: owner.uid, to, dir: 'LEFT' }), { ok: true });
+  assert.deepEqual(ps.tempPieces(), [wolf]);
+  ps.endPrep();
+  assert.ok(ps.tempEmpty);
+  ps.startRound(2);
+  assert.equal(ps._tokenCountOf(owner.uid, wolf.id), 1);
+  assert.equal(ps.tempPieces()[0].ownerUid, owner.uid);
 });
