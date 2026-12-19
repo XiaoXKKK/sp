@@ -4,7 +4,7 @@
 import { keepsFunds } from './bandCommands.js';
 import { PHASE } from '../../shared/constants.js';
 import { collectViolations } from './invariants.js';
-import { mergeTile, pieceDir, canPlace, placeClass } from './board.js';
+import { mergeCandidate, mergeTile, pieceDir, canPlace, placeClass } from './board.js';
 import { bossPoolHp, hiddenEligible } from './finalAssault.js';
 import { helperOrder } from './unite.js';
 import { BAND_TURN_SECONDS } from './Match.js';
@@ -222,11 +222,13 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
       });
       return res;
     });
-    wrap(ps, '_mergeChess', function (orig, baseId, incoming) {
-      const tiles = new Map(); // tile key → facing of the copy standing there
-      for (const [k, p] of ps.board) if (p.kind === 'chess' && !gd.isGolden(p.id) && gd.baseIdOf(p.id) === baseId) tiles.set(k, pieceDir(p));
+    wrap(ps, '_mergeChess', function (orig, baseId, incoming, mimicUid) {
+      const tiles = [];
+      for (const [k, p] of ps.board) {
+        if (p.kind === 'chess' && !gd.isGolden(p.id) && gd.baseIdOf(p.id) === baseId) tiles.push(mergeCandidate(k, p, mimicUid));
+      }
       const deployed0 = ps.deployCount;
-      const elite = orig(baseId, incoming);
+      const elite = orig(baseId, incoming, mimicUid);
       if (elite) check('merge', () => {
         const id = ps.playerId;
         const loc = ps.find(elite.uid);
@@ -235,10 +237,10 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
         // a pure read of the deploy field (Match.deployMapFor, as invariants.js): the audit must not refresh the cache
         const dmap = typeof m.deployMapFor === 'function' ? m.deployMapFor(ps) : ps.deployMap();
         const pos = placeClass(ps, (ps.gd || gd).chess(elite.id));
-        const want = mergeTile([...tiles.keys()].map((key) => ({ key })), (r, c) => canPlace(dmap, pos, r, c));
+        const want = mergeTile(tiles, (r, c) => canPlace(dmap, pos, r, c));
         if (want) {
           if (loc.area !== 'board' || loc.key !== want.key) fail(`${id}: the elite of ${baseId} went to ${loc.area} ${loc.key || ''}, expected the deployed copy's tile ${want.key}`);
-          else if (pieceDir(elite) !== tiles.get(want.key)) fail(`${id}: the elite of ${baseId} faces ${pieceDir(elite)}, its copy faced ${tiles.get(want.key)}`);
+          else if (pieceDir(elite) !== want.dir) fail(`${id}: the elite of ${baseId} faces ${pieceDir(elite)}, its copy faced ${want.dir}`);
         } else if (loc.area === 'board') {
           // Without a legal consumed tile, the elite must use the hand or expandable temp queue.
           fail(`${id}: the elite of ${baseId} took tile ${loc.key} although no consumed copy stood on a legal tile`);

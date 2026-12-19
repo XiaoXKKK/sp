@@ -647,7 +647,7 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
       // 自选 piece: one of the player's own stock — player/diy.js poolOf)
       const pool = typeof ps.poolOf === 'function' ? ps.poolOf(base) : m.pool;
       if (opts.requirePool !== false && pool.has(base) && pool.left(base) < 1) return null;
-      const p = ps.acquireChess(id, { source: opts.source || source.key || 'effect', fromPool: opts.fromPool !== false });
+      const p = ps.acquireChess(id, { source: opts.source || source.key || 'effect', fromPool: opts.fromPool !== false, mimicUid: opts.mimicUid });
       // 「歌蕾蒂娅：获得斯卡蒂」 — every silent grantChess (a 特质, 余 SERVER_MOST_BOND, a band, an item, a choice).
       // opts.toast === false skips it. A caller that already says the same thing should pass that.
       if (p && opts.toast !== false) {

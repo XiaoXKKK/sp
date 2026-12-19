@@ -474,9 +474,10 @@ test('user playtest #6 follow-up: a merge consuming a deployed copy puts the eli
   const promo = JSON.parse(doc('docs/research/01-core-data.json'))._criticAddendum.promotion;
   assert.match(promo.eliteGoesTo, official, '01-core-data.json promotion.eliteGoesTo quotes PRTS');
   assert.notEqual(promo.eliteGoesTo, 'hand');
-  assert.match(promo.eliteTileAmongSeveralDeployed.rule, /highest legal row, then rightmost column/);
+  assert.match(promo.eliteTileAmongSeveralDeployed.rule, /most equipment.*triggering mimic.*highest legal row, then rightmost column/);
   for (const [name, text] of [['research 01', R01], ['00-INDEX', INDEX], ['META', META], ['SIM', SIM], ['mergeTile', doc('server/match/board.js')]]) assert.match(text.replace(/\s+|\/\/\s/g, ''), official, `${name} quotes PRTS`);
   assert.match(INDEX, /to \*\*that copy's board position\*\*/);
+  assert.match(META, /more equipment before return\. Count 拟态物质 once/);
   assert.match(META, /highest row, then the rightmost column/);
   assert.ok(!/it takes a freed\s+board tile of a consumed copy only when the hand and temp are both full/.test(META), 'META: the old fallback-only wording is gone');
   assert.ok(!/only with the hand and temp both full does it take a/.test(PS), 'PlayerState header: the old fallback-only wording is gone');

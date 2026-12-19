@@ -29,6 +29,7 @@
 // `parseDir` validates an intent's optional direction.
 
 import { GEO } from '../../shared/constants.js';
+import { compareMergeTiles } from '../../shared/itemRules.js';
 import { meleeOnHighGround } from '../../shared/highGround.js';
 import { DEFAULT_DIR, isDir, rotateOffset } from '../sim/dir.js';
 import { BOSS_ROW_OFFSET, COLS } from '../sim/constants.js';
@@ -223,17 +224,20 @@ export function boardOrder(board) {
     .sort((a, b) => b.r - a.r || a.c - b.c);
 }
 
+// Snapshot before detaching equipment. 拟态物质 counts for this merge only and is never returned.
+export function mergeCandidate(key, piece, mimicUid) {
+  return { key, dir: pieceDir(piece), equipment: (piece.items?.length ?? 0) + Number(mimicUid != null && piece.uid === mimicUid) };
+}
+
 /**
- * Where a merge's elite stands (PRTS 卫戍协议/帮助 "若消耗已部署至作战区的干员，则发送至作战区对应位置"): of the board tiles
- * the consumed copies stood on, take the highest legal tile, then the rightmost in that row, keeping its facing.
- * Return null if none is legal. This order matches the recorded N19/N20 merges (DESIGN §37.517).
- * public/js/ui/gameLogic.js mergeTarget mirrors it for the client.
- * @param {Array<{ key: string, dir?: string }>} tiles
+ * Where a merge's elite stands (PRTS 卫戍协议/帮助 "若消耗已部署至作战区的干员，则发送至作战区对应位置").
+ * Keep the most equipped legal copy's tile and facing, breaking ties by row then column (DESIGN §37.519).
+ * @param {Array<{ key: string, dir?: string, equipment?: number }>} tiles
  * @param {(r: number, c: number) => boolean} [legal]
  * @returns {{ key: string, dir?: string, r: number, c: number } | null}
  */
 export function mergeTile(tiles, legal = () => true) {
-  const sorted = (tiles || []).map((t) => { const [r, c] = parseKey(t.key); return { ...t, r, c }; }).sort((a, b) => b.r - a.r || b.c - a.c);
+  const sorted = (tiles || []).map((t) => { const [r, c] = parseKey(t.key); return { ...t, r, c }; }).sort(compareMergeTiles);
   return sorted.find((t) => inField(t.r, t.c) && legal(t.r, t.c)) || null;
 }
 

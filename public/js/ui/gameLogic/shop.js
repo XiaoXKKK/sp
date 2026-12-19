@@ -2,6 +2,7 @@
 // ../gameLogic.js.
 
 import { GEO } from '../../../../shared/constants.js';
+import { compareMergeTiles } from '../../../../shared/itemRules.js';
 import { isObj } from './shared.js';
 import { t, tName } from '../../../../shared/i18n.js';
 
@@ -47,7 +48,7 @@ export function mergeProgress(priv, chessId, getChess = () => null) {
 /**
  * Where the elite appears when gaining one more normal copy of `chessId` completes a merge now (PRTS 卫戍协议/帮助
  * "若消耗已部署至作战区的干员，则发送至作战区对应位置"; mirror of server board.js mergeTile / PlayerState._mergeChess): the
- * highest occupied copy tile, rightmost within that row, with its facing — `{ row, col, dir }` — or null (no
+ * most equipped copy's tile and facing, then highest and rightmost on ties — `{ row, col, dir }` — or null (no
  * merge — an elite card never merges, see mergeProgress — or no copy is deployed: the elite goes to the hand). The
  * copies stand on legal tiles, and the elite is the same operator, so the tile needs no legality check here.
  * @param {any} priv
@@ -63,8 +64,8 @@ export function mergeTarget(priv, chessId, getChess = () => null) {
   const board = (Array.isArray(priv?.board) ? priv.board : []).filter((p) => p?.kind === 'chess' && !p.golden && Number.isInteger(p.row) && Number.isInteger(p.col)
     && !(getChess(p.id)?.isGolden ?? String(p.id).endsWith('_b')) && (p.id === base || getChess(p.id)?.baseId === base));
   if (!board.length) return null;
-  board.sort((a, b) => b.row - a.row || b.col - a.col);
-  return { row: board[0].row, col: board[0].col, dir: board[0].dir || 'RIGHT' };
+  const [tile] = board.map((p) => ({ r: p.row, c: p.col, dir: p.dir, equipment: p.items?.length ?? 0 })).sort(compareMergeTiles);
+  return { row: tile.r, col: tile.c, dir: tile.dir || 'RIGHT' };
 }
 
 /**

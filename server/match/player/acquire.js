@@ -1,6 +1,6 @@
 
 import { hasTraitFor } from '../operatorTraits.js';
-import { pieceDir, parseDir, mergeTile } from '../board.js';
+import { mergeCandidate, parseDir, mergeTile } from '../board.js';
 import { MAX_OFFER_SLOTS } from './common.js';
 import { onMerge } from '../botEmotes.js';
 
@@ -51,9 +51,9 @@ export class PlayerAcquire {
    * merges immediately when it completes a set, otherwise stows it (hand, overflow temp). Fires onGain (for the
    * elite when a merge happened, research 01 §7 "1+1+2"). Returns the owned piece (the elite after a merge) or null.
    * @param {string} chessId
-   * @param {{ source?: string, toTemp?: boolean, fromPool?: boolean, silent?: boolean }} [opts]
+   * @param {{ source?: string, toTemp?: boolean, fromPool?: boolean, silent?: boolean, mimicUid?: number }} [opts]
    */
-  acquireChess(chessId, { source = 'grant', fromPool = true, silent = false } = {}) {
+  acquireChess(chessId, { source = 'grant', fromPool = true, silent = false, mimicUid } = {}) {
     const rec = this.gd.chess(chessId);
     // a DIY slot is only ever this player's own 自选 piece: a slot it has not filled has no body (甄选干员) to gain
     // nothing is gained while solo 规程's core group can still change (the briefing: a switch rebuilds the pool)
@@ -66,7 +66,7 @@ export class PlayerAcquire {
     this.round.gainedChess++;
     let owned = piece;
     if (!rec.isGolden && this.completesChessMerge(chessId)) {
-      owned = this._mergeChess(base, piece);
+      owned = this._mergeChess(base, piece, mimicUid);
       if (!owned) return null;
     } else {
       this.stow(piece, { allowTemp: true });
@@ -83,8 +83,9 @@ export class PlayerAcquire {
   /**
    * @param {string} baseId
    * @param {any} incoming the acquired, not yet stowed copy (null: only owned copies)
+   * @param {number} [mimicUid] holder of the consumable that triggered this merge
    */
-  _mergeChess(baseId, incoming) {
+  _mergeChess(baseId, incoming, mimicUid) {
     const need = this.gd.mergeCount(baseId);
     const goldenId = this.gd.goldenIdOf(baseId);
     if (!(need > 1) || !goldenId) return null;
@@ -94,8 +95,9 @@ export class PlayerAcquire {
     for (const l of locs) { if (consumed.length >= need) break; consumed.push(l); }
     if (consumed.length < need) return null;
     let copies = 0;
-    const items = [];
+    const items = [], deployed = [];
     for (const l of consumed) {
+      if (l.area === 'board') deployed.push(mergeCandidate(l.key, l.piece, mimicUid));
       copies += l.piece.poolCopies || 0;
       if (l.area !== 'new') this._detach(l);
       this.removeTokensOf(l.piece.uid);
@@ -110,9 +112,8 @@ export class PlayerAcquire {
     carrySellPrice(elite, consumed.map((l) => l.piece), this.gd.sellPrice(goldenId));
     // the copies are gone; a refresh dispatch that saw them still runs their 刷新时 特质 (effectsMeta.js _garrisons, #627)
     for (const l of consumed) if (l.area !== 'new') l.piece.mergedInto = elite.uid;
-    const deployed = consumed.filter((l) => l.key && !this.board.has(l.key)).map((l) => ({ key: l.key, dir: pieceDir(l.piece) }));
     const toTile = (t) => { elite.dir = parseDir(t.dir) || 'RIGHT'; this.board.set(t.key, elite); return 'board'; };
-    const tile = mergeTile(deployed, (r, c) => this._legal(elite, r, c));
+    const tile = mergeTile(deployed.filter((t) => !this.board.has(t.key)), (r, c) => this._legal(elite, r, c));
     const where = tile ? toTile(tile) : this.stow(elite, { allowTemp: true });
     for (const it of items) this.stow(it, { allowTemp: true });
     // the returned equipment follows the auto-merge rule like any other gain ("已拥有2件同一初始装备时…自动合并")

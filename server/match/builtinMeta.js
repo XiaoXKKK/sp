@@ -83,7 +83,7 @@ const ITEM_HANDLERS = {
       const base = ctx.gd.baseIdOf(ev.target.id);
       const owned = [...ctx.board(), ...ctx.hand(), ...ctx.temp()].filter((p) => p && p.kind === 'chess' && !p.golden && ctx.gd.baseIdOf(p.id) === base).length;
       if (owned >= 2) {
-        if (!ctx.grantChess(base, { requirePool: false })) toastNothing(ctx, ev, ctx.gd.chess(base)?.name || null);
+        if (!ctx.grantChess(base, { requirePool: false, mimicUid: ev.target.uid })) toastNothing(ctx, ev, ctx.gd.chess(base)?.name || null);
         return;
       }
       const tier = ctx.gd.tierOf(ev.target.id);

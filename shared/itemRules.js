@@ -1,5 +1,9 @@
-// shared/itemRules.js — item restrictions the official text states and the match enforces.
-// Pure ESM: the data build, the server and the browser share one predicate.
+// shared/itemRules.js — equipment rules shared by the data build, match and browser.
+
+// [ASSUMED] N19/N20 replays, DESIGN §37.519. Only deployed copies compete.
+export function compareMergeTiles(a, b) {
+  return (b.equipment ?? 0) - (a.equipment ?? 0) || b.r - a.r || b.c - a.c;
+}
 
 export const NO_DIY_RE = /无法装备给自[编选]干员/;
 

@@ -2,7 +2,7 @@
 // official game): "官方就是合成精锐时，如果消耗了场上的干员，精锐会出现在场上那个位置". PRTS 卫戍协议/帮助 §干员的获得与精锐化:
 // "不获得第3名干员，销毁已有的2名初始干员，发送1名【精锐】状态的该干员至手牌区（若消耗已部署至作战区的干员，则发送至作战区
 // 对应位置）". Remake (server/match/player/acquire.js _mergeChess, board.js mergeTile): the elite takes the tile and facing of the
-// highest consumed copy, rightmost in its row; a 突变细胞 carrier is
+// most equipped deployed copy, then highest and rightmost on ties; a 突变细胞 carrier is
 // destroyed before its gain, so its tile never counts; with no deployed copy it goes to the hand (overflow temp).
 // Equipment returns to the equipment row ("干员晋级后已配发装备会回收至整备区"), the copies' summons are removed and the elite on
 // the board gets its own stack (its loadout), the deploy count never grows, the reward offer is unchanged — for buys,
@@ -82,7 +82,7 @@ test('buy: one deployed copy + one hand copy → the elite takes the deployed co
   m.dispose();
 });
 
-test('mergeTile prefers the highest legal row, then the rightmost copy, in either order', () => {
+test('mergeTile breaks equipment ties by highest legal row, then rightmost column, in either order', () => {
   for (const [keep, free] of [['12,6', '12,5'], ['10,4', '9,5'], ['12,4', '9,3'], ['11,5', '10,5']]) {
     const tiles = [{ key: keep, dir: 'UP' }, { key: free, dir: 'LEFT' }];
     for (const order of [tiles, [...tiles].reverse()]) {
@@ -92,6 +92,53 @@ test('mergeTile prefers the highest legal row, then the rightmost copy, in eithe
       assert.equal(mergeTile(order, (r, c) => tileKey(r, c) !== keep).key, free);
       assert.equal(mergeTile(order, () => false), null);
     }
+  }
+});
+
+test('a better equipped copy wins only on a legal tile (N20 rounds 13 and 14)', () => {
+  for (const [bare, equipped] of [['11,5', '10,5'], ['10,5', '9,3']]) {
+    const tiles = [{ key: bare }, { key: equipped, equipment: 1 }];
+    assert.equal(mergeTile(tiles).key, equipped);
+    assert.equal(mergeTile(tiles, (r, c) => tileKey(r, c) !== equipped).key, bare);
+  }
+});
+
+test('merge counts equipment before return, including 拟态物质 on its target only', () => {
+  for (const [upperCount, lowerCount, mimic, wins] of [
+    [0, 1, false, 'lower'], [1, 2, false, 'lower'], // buy
+    [0, 0, true, 'lower'], [1, 0, true, 'upper'], [1, 1, true, 'lower'],
+  ]) {
+    const { m, ps } = prep();
+    const audit = attachAudit(m);
+    const [id] = meleeTier1(m);
+    const upper = deploy(m, ps, id, 'LEFT');
+    const row = keyOf(ps, upper).split(',')[0];
+    const skip = new Set([...ps.deployMap().keys()].filter((k) => k.startsWith(row + ',')));
+    const lower = deploy(m, ps, id, 'UP', skip);
+    const winner = wins === 'upper' ? upper : lower;
+    const key = keyOf(ps, winner);
+    const wear = (p, itemId) => {
+      const item = giveItem(m, ps, itemId, 'temp');
+      assert.deepEqual(ps.equip(item.uid, p.uid), { ok: true });
+      return item.uid;
+    };
+    const returned = [];
+    if (upperCount) returned.push(wear(upper, 'chess_item_1_01_e_a'));
+    if (lowerCount) returned.push(wear(lower, 'chess_item_1_02_e_a'));
+    if (lowerCount === 2) returned.push(wear(lower, 'chess_item_2_04_e_a'));
+    if (mimic) {
+      const uid = wear(lower, 'chess_item_5_03_e_a');
+      assert.ok(!ps.find(uid), 'the consumed item is not returned');
+    } else {
+      stock(m, ps, id);
+      assert.deepEqual(m.handle('p_0', { t: 'g.buy', slot: 0 }), { ok: true });
+    }
+    const elite = eliteOf(ps, id);
+    assert.equal(keyOf(ps, elite), key);
+    assert.equal(elite.dir, winner.dir);
+    for (const uid of returned) assert.equal(ps.find(uid)?.area, 'temp');
+    assert.deepEqual(audit.violations, []);
+    m.dispose();
   }
 });
 

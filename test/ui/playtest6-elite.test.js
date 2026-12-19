@@ -57,7 +57,11 @@ describe('gameLogic.mergeTarget (mirror of server board.js mergeTile)', () => {
     assert.deepEqual(mergeTarget({ board: [onBoard(A, 10, 4, 'UP')], hand: [inHand(A, 2)] }, A, getChess), { row: 10, col: 4, dir: 'UP' });
     assert.deepEqual(mergeTarget({ board: [onBoard(A, 10, 4)], temp: [...Array(5).fill(null), inHand(A, 2)] }, A, getChess), { row: 10, col: 4, dir: 'RIGHT' }, 'temp copies count');
   });
-  test('two deployed copies → highest first, then rightmost in the same row', () => {
+  test('an equipped lower copy beats a bare upper copy and supplies its facing', () => {
+    const board = [onBoard(A, 11, 5, 'UP'), { ...onBoard(A, 10, 5, 'LEFT'), items: [{ uid: 9 }] }];
+    assert.deepEqual(mergeTarget({ board }, A, getChess), { row: 10, col: 5, dir: 'LEFT' });
+  });
+  test('equal equipment → highest first, then rightmost in the same row', () => {
     const priv = { board: [onBoard(A, 9, 2, 'DOWN'), onBoard(A, 11, 7, 'LEFT')], hand: [] };
     assert.deepEqual(mergeTarget(priv, A, getChess), { row: 11, col: 7, dir: 'LEFT' });
     const same = { board: [onBoard(A, 10, 8, 'UP'), onBoard(A, 10, 3, 'DOWN')], hand: [] };

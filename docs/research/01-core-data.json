@@ -9562,8 +9562,8 @@
   "promotion": {
    "eliteGoesTo": "hand; when a consumed copy was deployed, that copy's board position (PRTS 卫戍协议/帮助 '发送1名【精锐】状态的该干员至手牌区（若消耗已部署至作战区的干员，则发送至作战区对应位置）'; user-confirmed after playtest #6)",
    "eliteTileAmongSeveralDeployed": {
-    "rule": "highest legal row, then rightmost column among consumed deployed copies, with that copy's facing",
-    "evidence": "17 N19/N20 replay cases (DESIGN §37.517)"
+    "rule": "most equipment among legal deployed copies, counting the triggering mimic on its target, then highest legal row, then rightmost column, with that copy's facing",
+    "evidence": "[ASSUMED] 61 N19/N20 records, 7 with paired screenshots (DESIGN §37.519)"
    },
    "equipmentReturnsTo": "hand",
    "reward": "shop temporarily shows 3 ops of tier min(shopLevel+1,6) at price 0; take 1; no refresh/freeze; expires at round end",
